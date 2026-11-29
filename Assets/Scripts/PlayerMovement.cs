@@ -80,10 +80,13 @@ public class PlayerMovement : MonoBehaviour
     private bool isCrouching;
 
     private bool isDashing;
+    private bool canDash;
     private float dashForce;
+    private float dashTime;
     private float dashCooldown;
-    private float dashTimer;
-    private float dashMove;
+    private float dashTimeTimer;
+    private Vector2 facingDirection;
+    private float facingX;
 
     private bool isGrounded;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -127,7 +130,7 @@ public class PlayerMovement : MonoBehaviour
         jumpForceWeak = 19.67f;
         jumpReduction = 0.5f;
 
-        fallSpeed = 19f;
+        fallSpeed = 24f;
         fallStrong = 60f;
         fallWeak = 45f;
         gravity = fallStrong;
@@ -135,9 +138,11 @@ public class PlayerMovement : MonoBehaviour
         isCrouching = false;
 
         isDashing = false;
-        dashForce = 10f;
-        dashCooldown = 1f;
-        dashMove = 1f;
+        canDash = false;
+        dashForce = 20f;
+        dashTime = 0.1f;
+        dashCooldown = 0.2f;
+        facingX = 1f;
     }
     private void OnDisable()
     {
@@ -222,49 +227,99 @@ public class PlayerMovement : MonoBehaviour
 
         //If not moving:
         //else do:
-        if (move.x == 0)
+        if (!isDashing)
         {
-            targetSpeed = 0;
-            targetAcceration = walkDeceleration;
-        }
-        else
-        {
-            targetSpeed = walkSpeed * Mathf.Sign(move.x);
-
-            //If velocity exceeds walking speed:
-            //else do:
-            if (Mathf.Abs(velocity.x) > walkSpeed)
+            if (move.x == 0)
             {
-                targetAcceration = walkDeceleration;
+                if (isGrounded)
+                {
+                    targetSpeed = 0;
+                    targetAcceration = walkDeceleration;
+                }
             }
             else
             {
-                //If turning:
+                targetSpeed = walkSpeed * Mathf.Sign(move.x);
+
+                //If velocity exceeds walking speed:
                 //else do:
-                if (move.x * velocity.x > 0)
+                if (Mathf.Abs(velocity.x) > walkSpeed)
                 {
-                    targetAcceration = walkAcceleration;
+                    targetAcceration = walkDeceleration;
                 }
                 else
                 {
-                    //If grounded:
+                    //If turning:
                     //else do:
-                    if (isGrounded)
+                    if (move.x * velocity.x > 0)
                     {
-                        targetAcceration = walkTurnAcceleration;
+                        targetAcceration = walkAcceleration;
                     }
                     else
                     {
-                        targetAcceration = airTurnAcceleration;
+                        //If grounded:
+                        //else do:
+                        if (isGrounded)
+                        {
+                            targetAcceration = walkTurnAcceleration;
+                        }
+                        else
+                        {
+                            targetAcceration = airTurnAcceleration;
+                        }
                     }
                 }
             }
-
-
-            
         }
+        
 
         velocity.x = Mathf.MoveTowards(velocity.x, targetSpeed, targetAcceration * Time.fixedDeltaTime);
+
+
+
+        //=====================================================================================================================================================
+        //----------------------------------------------------------------------------------------------------------------------------------- >>> CROUCHING <<<
+        //=====================================================================================================================================================
+        collision.collisionBoxSize = idleSize;
+        collision.collisionBoxOrigin = idleOrigin;
+        collision.crouchDetectionSize = idleSize;
+        collision.crouchDetectionOrigin = idleOrigin;
+
+        if (((move.y < 0) && isGrounded) || collision.detectionCrouch)
+        {
+            isCrouching = true;
+        }
+        else if ((move.y >= 0) && !collision.detectionCrouch)
+        {
+            isCrouching = false;
+        }
+
+        Vector2 collisionBoxSize;
+        Vector2 collisionBoxOrigin;
+        if (isCrouching)
+        {
+            collisionBoxSize = crouchSize;
+            collisionBoxOrigin = crouchOrigin;
+            idleMesh.enabled = false;
+            crouchMesh.enabled = true;
+        }
+        else
+        {
+            collisionBoxSize = idleSize;
+            collisionBoxOrigin = idleOrigin;
+            idleMesh.enabled = true;
+            crouchMesh.enabled = false;
+        }
+
+        collision.collisionBoxSize = collisionBoxSize;
+        collision.collisionBoxOrigin = collisionBoxOrigin;
+
+
+
+
+
+
+
 
 
 
@@ -338,7 +393,6 @@ public class PlayerMovement : MonoBehaviour
             else
             {
                 isJumping = false;
-                isDashing = false;
                 gravity = fallStrong;
                 collision.groundSnap = true;
             }
@@ -355,55 +409,26 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
-        if (!isGrounded)
-        {
-            velocity.y = Mathf.MoveTowards(velocity.y, -fallSpeed, gravity * Time.fixedDeltaTime);
-        }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
         //Debug.Log("Jump Buffer: " + jumpBufferTimer + " Coyote Timer: " + coyoteTimeTimer);
         //Debug.Log("Fall Buffer: " + fallBufferTimer + " Jumping: " + isJumping);
 
 
 
-
-
-
-
-
-
-        collision.collisionBoxSize = idleSize;
-        collision.collisionBoxOrigin = idleOrigin;
-        collision.crouchDetectionSize = idleSize;
-        collision.crouchDetectionOrigin = idleOrigin;
-
-        if (((move.y < 0) && isGrounded) || collision.detectionCrouch)
-        {
-            isCrouching = true;
-        }
-        else if ((move.y >= 0) && !collision.detectionCrouch)
-        {
-            isCrouching = false;
-        }
-
-        Vector2 collisionBoxSize;
-        Vector2 collisionBoxOrigin;
-        if (isCrouching)
-        {
-            collisionBoxSize = crouchSize;
-            collisionBoxOrigin = crouchOrigin;
-            idleMesh.enabled = false;
-            crouchMesh.enabled = true;
-        }
-        else
-        {
-            collisionBoxSize = idleSize;
-            collisionBoxOrigin = idleOrigin;
-            idleMesh.enabled = true;
-            crouchMesh.enabled = false;
-        }
-
-        collision.collisionBoxSize = collisionBoxSize;
-        collision.collisionBoxOrigin = collisionBoxOrigin;
 
 
 
@@ -417,33 +442,60 @@ public class PlayerMovement : MonoBehaviour
 
         if (move.x != 0)
         {
-            dashMove = move.x;
+            facingX = move.x;
         }
 
-
-
-        if (dash && (dashTimer <= 0))
+        if (move.y == 0)
         {
-            dashTimer = dashCooldown;
+            facingDirection = new Vector2(facingX, 0);
         }
-
-        if (dashTimer > 0)
+        else
         {
-            dashTimer -= Time.fixedDeltaTime;
+            facingDirection = move;
         }
 
-        if (dash && (!isDashing && (dashTimer <= 0f)))
+        //Debug.Log("Facing Direction: " + facingDirection);
+
+
+
+        if (canDash && dashPressed && (dashTimeTimer <= 0))
         {
             isDashing = true;
-            velocity += move.normalized * dashForce;
+            canDash = false;
+            dashTimeTimer = dashCooldown;
+            velocity = facingDirection * dashForce;
+        }
+
+        if (dashTimeTimer < (dashCooldown - dashTime))
+        {
+            isDashing = false;
         }
 
 
+        if (dashTimeTimer > 0)
+        {
+            dashTimeTimer -= Time.fixedDeltaTime;
+        }
+
+        if (isGrounded && (dashTimeTimer <= 0))
+        {
+            canDash = true;
+        }
+        
 
 
-
-
-
+        //=====================================================================================================================================================
+        //------------------------------------------------------------------------------------------------------------------------------------- >>> GRAVITY <<<
+        //=====================================================================================================================================================
+        if (isGrounded)
+        {
+            
+        }
+        
+        if (!isGrounded && !isDashing)
+        {
+            velocity.y = Mathf.MoveTowards(velocity.y, -fallSpeed, gravity * Time.fixedDeltaTime);
+        }
 
 
 
