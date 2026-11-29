@@ -7,10 +7,10 @@ using UnityEngine.Splines;
 public class PlayerCollision : MonoBehaviour
 {
     //External variables.
-    public Vector2 hitboxSize = Vector2.one;
-    public Vector2 hitboxOrigin = Vector2.zero;
-    public Vector2 idleSize = Vector2.one;
-    public Vector2 idleOrigin = Vector2.zero;
+    public Vector2 collisionBoxSize = Vector2.one;
+    public Vector2 collisionBoxOrigin = Vector2.zero;
+    public Vector2 crouchDetectionSize = Vector2.one;
+    public Vector2 crouchDetectionOrigin = Vector2.zero;
     public Vector2 position;
     public Vector2 externalVelocity = Vector2.zero;
     public Vector2 internalVelocity = Vector2.zero;
@@ -28,7 +28,7 @@ public class PlayerCollision : MonoBehaviour
     private float targetRotationDisplacement;
 
     //Internal Units and Variables
-    private Vector2 globalHitbox;
+    private Vector2 globalIdleOrigin;
     private float smallestUnit;
     private float initialScanStepSize;
     private float initialStairStepSize;
@@ -110,7 +110,7 @@ public class PlayerCollision : MonoBehaviour
 
         //Calculate Collision Position
         collision = false;
-        collisionInputPosition += globalHitbox;
+        collisionInputPosition += globalIdleOrigin;
         Vector3 collisionSize3 = new Vector3(collisionSize.x, collisionSize.y, collisionSize.x);
         Vector3 collisionPosition = new Vector3(collisionInputPosition.x, collisionInputPosition.y, splineZ);
 
@@ -192,8 +192,8 @@ public class PlayerCollision : MonoBehaviour
         collidedIDs.Clear();
         collidedChildIDs.Clear();
 
-        Vector3 scaleOffset = new Vector3(hitboxSize.x, hitboxSize.y, hitboxSize.x);
-        Vector2 collisionInputPosition = position + globalHitbox;
+        Vector3 scaleOffset = new Vector3(collisionBoxSize.x, collisionBoxSize.y, collisionBoxSize.x);
+        Vector2 collisionInputPosition = position + globalIdleOrigin;
         Vector3 collisionPosition = new Vector3(collisionInputPosition.x, collisionInputPosition.y, splineZ);
         int countSemi = Physics.OverlapBoxNonAlloc(collisionPosition, scaleOffset / 2, resultsSemi, Quaternion.Euler(0, 0, rotation), layerSemi);
         int countSemiChild = Physics.OverlapBoxNonAlloc(collisionPosition, scaleOffset / 2, resultsSemiChild, Quaternion.Euler(0, 0, rotation), layerSemiChild);
@@ -235,8 +235,8 @@ public class PlayerCollision : MonoBehaviour
     {
         #region Floor Slope Check
         //Detect if there's a valid slope to slide on. If there is then slide.
-        Vector2 slopeCheckSize = new Vector2(.1f, hitboxSize.x / 2 * slopeLimit);
-        Vector2 slopeCheckPosition = collisionPosition + LocalToGlobal(new Vector2(0, -(hitboxSize.y + slopeCheckSize.y) / 2));
+        Vector2 slopeCheckSize = new Vector2(.1f, collisionBoxSize.x / 2 * slopeLimit);
+        Vector2 slopeCheckPosition = collisionPosition + LocalToGlobal(new Vector2(0, -(collisionBoxSize.y + slopeCheckSize.y) / 2));
 
         IsCollided(slopeCheckSize, slopeCheckPosition);
         #endregion
@@ -244,7 +244,7 @@ public class PlayerCollision : MonoBehaviour
         if (collision)
         {
             #region Slope Sliding
-            IsCollided(hitboxSize, collisionPosition);
+            IsCollided(collisionBoxSize, collisionPosition);
 
             //If the path forward is obstructed check if there is an available step that can be taken.
             if (collision)
@@ -265,7 +265,7 @@ public class PlayerCollision : MonoBehaviour
 
                     stairStepCheck = LocalToGlobal(new Vector2(0, stairStep));
 
-                    IsCollided(hitboxSize, collisionPosition + stairStepCheck);
+                    IsCollided(collisionBoxSize, collisionPosition + stairStepCheck);
 
                     if (collision == false)
                     {
@@ -282,7 +282,7 @@ public class PlayerCollision : MonoBehaviour
                             stairStepSize -= stairStep;
                             stairStepCheck = LocalToGlobal(new Vector2(0, stairStepSize));
 
-                            IsCollided(hitboxSize, collisionPosition + stairStepCheck);
+                            IsCollided(collisionBoxSize, collisionPosition + stairStepCheck);
 
                             if (collision)
                             {
@@ -303,8 +303,8 @@ public class PlayerCollision : MonoBehaviour
     {
         #region Floor Slope Check
         //Detect if there's a valid slope to slide on. If there is then slide.
-        Vector2 slopeCheckSize = new Vector2(.1f, hitboxSize.x / 2 * slopeLimit);
-        Vector2 slopeCheckPosition = collisionPosition + LocalToGlobal(new Vector2(0, Mathf.Sign(externalVelocity.y) * (hitboxSize.y + slopeCheckSize.y) / 2));
+        Vector2 slopeCheckSize = new Vector2(.1f, collisionBoxSize.x / 2 * slopeLimit);
+        Vector2 slopeCheckPosition = collisionPosition + LocalToGlobal(new Vector2(0, Mathf.Sign(externalVelocity.y) * (collisionBoxSize.y + slopeCheckSize.y) / 2));
 
         IsCollided(slopeCheckSize, slopeCheckPosition);
         #endregion
@@ -312,7 +312,7 @@ public class PlayerCollision : MonoBehaviour
         if (collision == false)
         {
             #region Slope Sliding
-            IsCollided(hitboxSize, collisionPosition);
+            IsCollided(collisionBoxSize, collisionPosition);
 
             //If the path forward is obstructed check if there is an available step that can be taken.
             if (collision)
@@ -333,7 +333,7 @@ public class PlayerCollision : MonoBehaviour
 
                     stairStepCheck = LocalToGlobal(new Vector2(stairStep, 0));
 
-                    IsCollided(hitboxSize, collisionPosition + stairStepCheck);
+                    IsCollided(collisionBoxSize, collisionPosition + stairStepCheck);
 
                     if (collision == false)
                     {
@@ -350,7 +350,7 @@ public class PlayerCollision : MonoBehaviour
                             stairStepSize -= stairStep;
                             stairStepCheck = LocalToGlobal(new Vector2(stairStepSize, 0));
 
-                            IsCollided(hitboxSize, collisionPosition + stairStepCheck);
+                            IsCollided(collisionBoxSize, collisionPosition + stairStepCheck);
 
                             if (collision)
                             {
@@ -373,7 +373,7 @@ public class PlayerCollision : MonoBehaviour
         //======================================================================================================================= >> Variable Setup <<
         externalVelocity = GlobalToLocal(externalVelocity);
         internalVelocity = GlobalToLocal(internalVelocity);
-        globalHitbox = LocalToGlobal(hitboxOrigin);
+        globalIdleOrigin = LocalToGlobal(collisionBoxOrigin);
         rotation = transform.eulerAngles.z;
 
         //Local and Global Vectors
@@ -400,7 +400,7 @@ public class PlayerCollision : MonoBehaviour
         SplineContainer spline;
         collisionPosition = position;
 
-        Vector3 splineSize = new Vector3(hitboxSize.x, hitboxSize.y, hitboxSize.x);
+        Vector3 splineSize = new Vector3(collisionBoxSize.x, collisionBoxSize.y, collisionBoxSize.x);
 
         Array.Clear(resultsSpline, 0, resultsSpline.Length);
         int splineHit = Physics.OverlapBoxNonAlloc(collisionPosition, splineSize / 2, resultsSpline, Quaternion.Euler(0, 0, rotation), layerSpline);
@@ -435,7 +435,7 @@ public class PlayerCollision : MonoBehaviour
         targetPosition = Vector2.zero;
 
         collisionPosition = position;
-        Vector2 displacementSize = hitboxSize + (displacementOffset * Vector2.one);
+        Vector2 displacementSize = collisionBoxSize + (displacementOffset * Vector2.one);
 
         #region Displacement
         //Find all valid ground and semi-solid collisions then search for any with a displacement script.
@@ -471,7 +471,7 @@ public class PlayerCollision : MonoBehaviour
         //============================================================================================================================= >> Push Out <<
         collisionPosition = position;
 
-        IsCollided(hitboxSize, collisionPosition);
+        IsCollided(collisionBoxSize, collisionPosition);
 
         if (collision)
         {
@@ -493,7 +493,7 @@ public class PlayerCollision : MonoBehaviour
                 pushOutStepSize += pushOutStep;
                 pushOutStepCheck = LocalToGlobal(new Vector2(0, pushOutStepSize));
 
-                IsCollided(hitboxSize, collisionPosition + pushOutStepCheck);
+                IsCollided(collisionBoxSize, collisionPosition + pushOutStepCheck);
 
                 if (collision == false)
                 {
@@ -524,7 +524,7 @@ public class PlayerCollision : MonoBehaviour
                     pushOutStepSize -= pushOutStep;
                     pushOutStepCheck = LocalToGlobal(new Vector2(0, pushOutStepSize));
 
-                    IsCollided(hitboxSize, collisionPosition + pushOutStepCheck);
+                    IsCollided(collisionBoxSize, collisionPosition + pushOutStepCheck);
 
                     if (collision)
                     {
@@ -553,7 +553,7 @@ public class PlayerCollision : MonoBehaviour
                 pushOutStepSize += pushOutStep;
                 pushOutStepCheck = LocalToGlobal(new Vector2(0, -pushOutStepSize));
 
-                IsCollided(hitboxSize, collisionPosition + pushOutStepCheck);
+                IsCollided(collisionBoxSize, collisionPosition + pushOutStepCheck);
 
                 if (collision == false)
                 {
@@ -584,7 +584,7 @@ public class PlayerCollision : MonoBehaviour
                     pushOutStepSize -= pushOutStep;
                     pushOutStepCheck = LocalToGlobal(new Vector2(0, -pushOutStepSize));
 
-                    IsCollided(hitboxSize, collisionPosition + pushOutStepCheck);
+                    IsCollided(collisionBoxSize, collisionPosition + pushOutStepCheck);
 
                     if (collision)
                     {
@@ -613,7 +613,7 @@ public class PlayerCollision : MonoBehaviour
                 pushOutStepSize += pushOutStep;
                 pushOutStepCheck = LocalToGlobal(new Vector2(pushOutStepSize, 0));
 
-                IsCollided(new Vector2(hitboxSize.x, hitboxSize.y - (2 * initialStairStepSize)), collisionPosition + pushOutStepCheck);
+                IsCollided(new Vector2(collisionBoxSize.x, collisionBoxSize.y - (2 * initialStairStepSize)), collisionPosition + pushOutStepCheck);
 
                 if (collision == false)
                 {
@@ -644,7 +644,7 @@ public class PlayerCollision : MonoBehaviour
                     pushOutStepSize -= pushOutStep;
                     pushOutStepCheck = LocalToGlobal(new Vector2(pushOutStepSize, 0));
 
-                    IsCollided(new Vector2(hitboxSize.x, hitboxSize.y - (2 * initialStairStepSize)), collisionPosition + pushOutStepCheck);
+                    IsCollided(new Vector2(collisionBoxSize.x, collisionBoxSize.y - (2 * initialStairStepSize)), collisionPosition + pushOutStepCheck);
 
                     if (collision)
                     {
@@ -673,7 +673,7 @@ public class PlayerCollision : MonoBehaviour
                 pushOutStepSize += pushOutStep;
                 pushOutStepCheck = LocalToGlobal(new Vector2(-pushOutStepSize, 0));
 
-                IsCollided(new Vector2(hitboxSize.x, hitboxSize.y - (2 * initialStairStepSize)), collisionPosition + pushOutStepCheck);
+                IsCollided(new Vector2(collisionBoxSize.x, collisionBoxSize.y - (2 * initialStairStepSize)), collisionPosition + pushOutStepCheck);
 
                 if (collision == false)
                 {
@@ -704,7 +704,7 @@ public class PlayerCollision : MonoBehaviour
                     pushOutStepSize -= pushOutStep;
                     pushOutStepCheck = LocalToGlobal(new Vector2(-pushOutStepSize, 0));
 
-                    IsCollided(new Vector2(hitboxSize.x, hitboxSize.y - (2 * initialStairStepSize)), collisionPosition + pushOutStepCheck);
+                    IsCollided(new Vector2(collisionBoxSize.x, collisionBoxSize.y - (2 * initialStairStepSize)), collisionPosition + pushOutStepCheck);
 
                     if (collision)
                     {
@@ -765,7 +765,7 @@ public class PlayerCollision : MonoBehaviour
             {
                 collisionPosition = position;
 
-                IsCollided(new Vector2(hitboxSize.x / 2, hitboxSize.y), collisionPosition + LocalToGlobal(new Vector2(0, -2 * smallestUnit)));
+                IsCollided(new Vector2(collisionBoxSize.x / 2, collisionBoxSize.y), collisionPosition + LocalToGlobal(new Vector2(0, -2 * smallestUnit)));
 
                 if (collision == false)
                 {
@@ -779,7 +779,7 @@ public class PlayerCollision : MonoBehaviour
                         collisionPosition = position + LocalToGlobal(new Vector2(distanceTraveled.x, 0));
                     }
 
-                    IsCollided(hitboxSize, collisionPosition + LocalToGlobal(new Vector2(0, -snapDistance)));
+                    IsCollided(collisionBoxSize, collisionPosition + LocalToGlobal(new Vector2(0, -snapDistance)));
 
                     //If there's ground underneat, snap to it.
                     if (collision)
@@ -798,7 +798,7 @@ public class PlayerCollision : MonoBehaviour
                             snapStepSize -= snapStep;
                             snapStepCheck = LocalToGlobal(new Vector2(0, snapStepSize));
 
-                            IsCollided(hitboxSize, collisionPosition + snapStepCheck);
+                            IsCollided(collisionBoxSize, collisionPosition + snapStepCheck);
 
                             if (collision)
                             {
@@ -830,7 +830,7 @@ public class PlayerCollision : MonoBehaviour
             //If a collision occured resolve it.
             collisionPosition = position + globalDistance;
 
-            IsCollided(hitboxSize, collisionPosition);
+            IsCollided(collisionBoxSize, collisionPosition);
 
             if (collision)
             {
@@ -886,7 +886,7 @@ public class PlayerCollision : MonoBehaviour
             //If a collision occured, resolve it.
             collisionPosition = position + globalDistance;
 
-            IsCollided(hitboxSize, collisionPosition);
+            IsCollided(collisionBoxSize, collisionPosition);
 
             if (collision)
             {
@@ -918,11 +918,11 @@ public class PlayerCollision : MonoBehaviour
         {
             collisionPosition = position;
 
-            IsCollided(new Vector2(hitboxSize.x / 2, hitboxSize.y), collisionPosition + LocalToGlobal(new Vector2(0, -2 * smallestUnit)));
+            IsCollided(new Vector2(collisionBoxSize.x / 2, collisionBoxSize.y), collisionPosition + LocalToGlobal(new Vector2(0, -2 * smallestUnit)));
 
             if (collision == false)
             {
-                IsCollided(hitboxSize, collisionPosition + LocalToGlobal(new Vector2(0, -snapDistance)));
+                IsCollided(collisionBoxSize, collisionPosition + LocalToGlobal(new Vector2(0, -snapDistance)));
 
                 //If there's ground underneat, snap to it.
                 if (collision)
@@ -941,7 +941,7 @@ public class PlayerCollision : MonoBehaviour
                         snapStepSize -= snapStep;
                         snapStepCheck = LocalToGlobal(new Vector2(0, snapStepSize));
 
-                        IsCollided(hitboxSize, collisionPosition + snapStepCheck);
+                        IsCollided(collisionBoxSize, collisionPosition + snapStepCheck);
 
                         if (collision)
                         {
@@ -967,8 +967,8 @@ public class PlayerCollision : MonoBehaviour
         //============================================================================================================================== >> Sensors <<
         #region Directional Detection
         //Up Detection
-        collisionPosition = position + LocalToGlobal(new Vector2(0, hitboxSize.y / 2));
-        Vector2 collisionSize = new Vector2(hitboxSize.x, .1f);
+        collisionPosition = position + LocalToGlobal(new Vector2(0, collisionBoxSize.y / 2));
+        Vector2 collisionSize = new Vector2(collisionBoxSize.x, .1f);
 
         IsCollided(collisionSize, collisionPosition);
 
@@ -982,8 +982,8 @@ public class PlayerCollision : MonoBehaviour
         }
 
         //Down Detection
-        collisionPosition = position + LocalToGlobal(new Vector2(0, -hitboxSize.y / 2));
-        collisionSize = new Vector2(hitboxSize.x, .1f);
+        collisionPosition = position + LocalToGlobal(new Vector2(0, -collisionBoxSize.y / 2));
+        collisionSize = new Vector2(collisionBoxSize.x, .1f);
 
         IsCollided(collisionSize, collisionPosition);
 
@@ -997,8 +997,8 @@ public class PlayerCollision : MonoBehaviour
         }
 
         //Right Detection
-        collisionPosition = position + LocalToGlobal(new Vector2(hitboxSize.x / 2, 0));
-        collisionSize = new Vector2(.1f, hitboxSize.y / 2);
+        collisionPosition = position + LocalToGlobal(new Vector2(collisionBoxSize.x / 2, 0));
+        collisionSize = new Vector2(.1f, collisionBoxSize.y / 2);
 
         IsCollided(collisionSize, collisionPosition);
 
@@ -1012,8 +1012,8 @@ public class PlayerCollision : MonoBehaviour
         }
 
         //Left Detection
-        collisionPosition = position + LocalToGlobal(new Vector2(-hitboxSize.x / 2, 0));
-        collisionSize = new Vector2(.1f, hitboxSize.y / 2);
+        collisionPosition = position + LocalToGlobal(new Vector2(-collisionBoxSize.x / 2, 0));
+        collisionSize = new Vector2(.1f, collisionBoxSize.y / 2);
 
         IsCollided(collisionSize, collisionPosition);
 
@@ -1034,11 +1034,11 @@ public class PlayerCollision : MonoBehaviour
         Vector2 collisionDirection = LocalToGlobal(new Vector2(0, -.1f));
 
         //Right Floor Ray
-        collisionPosition = position + LocalToGlobal(new Vector2(hitboxSize.x / 2, -hitboxSize.y / 2));
+        collisionPosition = position + LocalToGlobal(new Vector2(collisionBoxSize.x / 2, -collisionBoxSize.y / 2));
         normal1 = GlobalToLocal(SlopeRayCast(collisionPosition, collisionDirection));
 
         //Left Floor Ray
-        collisionPosition = position + LocalToGlobal(new Vector2(-hitboxSize.x / 2, -hitboxSize.y / 2));
+        collisionPosition = position + LocalToGlobal(new Vector2(-collisionBoxSize.x / 2, -collisionBoxSize.y / 2));
         normal2 = GlobalToLocal(SlopeRayCast(collisionPosition, collisionDirection));
 
         //If both rays are valid average them. If one is valid average the valid ray.
@@ -1066,8 +1066,8 @@ public class PlayerCollision : MonoBehaviour
 
         #region Crouch Detection
         //Crouch Detection
-        collisionPosition = position + idleOrigin;
-        collisionSize = idleSize;
+        collisionPosition = position + crouchDetectionOrigin;
+        collisionSize = crouchDetectionSize;
 
         IsCollided(collisionSize, collisionPosition);
 

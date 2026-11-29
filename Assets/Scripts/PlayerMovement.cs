@@ -1,3 +1,4 @@
+using NUnit.Framework;
 using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
@@ -42,7 +43,13 @@ public class PlayerMovement : MonoBehaviour
     private bool cancelReleased;
     #endregion
 
+    public MeshRenderer idleMesh;
+    public MeshRenderer crouchMesh;
 
+    public Vector2 idleSize;
+    public Vector2 idleOrigin;
+    public Vector2 crouchSize;
+    public Vector2 crouchOrigin;
 
     private Vector2 velocity;
     
@@ -53,6 +60,7 @@ public class PlayerMovement : MonoBehaviour
     private float walkTurnAcceleration;
     private float airTurnAcceleration;
 
+    private float walkJumpSpeed;
     private float jumpBuffer;
     private float jumpBufferTimer;
     private float fallBuffer;
@@ -69,7 +77,15 @@ public class PlayerMovement : MonoBehaviour
     private float fallWeak;
     private float gravity;
 
-    private bool grounded;
+    private bool isCrouching;
+
+    private bool isDashing;
+    private float dashForce;
+    private float dashCooldown;
+    private float dashTimer;
+    private float dashMove;
+
+    private bool isGrounded;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     private void OnEnable()
     {
@@ -79,12 +95,30 @@ public class PlayerMovement : MonoBehaviour
     }
     private void Start()
     {
+        Transform child;
+        MeshRenderer[] meshRenderers = new MeshRenderer[transform.childCount];
+        for (int i = 0; i < transform.childCount; i++)
+        {
+            child = transform.GetChild(i).transform;
+
+            if (child.name == "IdleSize")
+            {
+                idleMesh = child.GetComponent<MeshRenderer>();
+            }
+            else if (child.name == "CrouchSize")
+            {
+                crouchMesh = child.GetComponent<MeshRenderer>();
+            }
+        }
+
+
         walkSpeed = 10f;
         walkAcceleration = 30f;
         walkDeceleration = 30f;
         walkTurnAcceleration = 60f;
         airTurnAcceleration = 30f;
 
+        walkJumpSpeed = 5f;
         jumpBuffer = 0.1f;
         fallBuffer = 0.1f;
         coyoteTime = 0.1f;
@@ -96,8 +130,14 @@ public class PlayerMovement : MonoBehaviour
         fallSpeed = 19f;
         fallStrong = 60f;
         fallWeak = 45f;
-
         gravity = fallStrong;
+
+        isCrouching = false;
+
+        isDashing = false;
+        dashForce = 10f;
+        dashCooldown = 1f;
+        dashMove = 1f;
     }
     private void OnDisable()
     {
@@ -170,7 +210,7 @@ public class PlayerMovement : MonoBehaviour
     private void FixedUpdate()
     {
         velocity = collision.GlobalToLocal(collision.externalVelocity);
-        grounded = collision.detectionDown;
+        isGrounded = collision.detectionDown;
 
 
         //=====================================================================================================================================================
@@ -209,7 +249,7 @@ public class PlayerMovement : MonoBehaviour
                 {
                     //If grounded:
                     //else do:
-                    if (grounded)
+                    if (isGrounded)
                     {
                         targetAcceration = walkTurnAcceleration;
                     }
@@ -260,7 +300,7 @@ public class PlayerMovement : MonoBehaviour
         }
 
         //Coyote Time
-        if (grounded)
+        if (isGrounded)
         {
             coyoteTimeTimer = coyoteTime;
         }
@@ -274,8 +314,15 @@ public class PlayerMovement : MonoBehaviour
 
         
 
-        float jumpForce = jumpForceStrong;
-
+        float jumpForce;
+        if (Mathf.Abs(velocity.x) >= walkJumpSpeed)
+        {
+            jumpForce = jumpForceStrong;
+        }
+        else
+        {
+            jumpForce = jumpForceWeak;
+        }
 
         if (coyoteTimeTimer > 0)
         {
@@ -291,6 +338,7 @@ public class PlayerMovement : MonoBehaviour
             else
             {
                 isJumping = false;
+                isDashing = false;
                 gravity = fallStrong;
                 collision.groundSnap = true;
             }
@@ -307,13 +355,98 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
-        if (!grounded)
+        if (!isGrounded)
         {
             velocity.y = Mathf.MoveTowards(velocity.y, -fallSpeed, gravity * Time.fixedDeltaTime);
         }
 
         //Debug.Log("Jump Buffer: " + jumpBufferTimer + " Coyote Timer: " + coyoteTimeTimer);
-        Debug.Log("Fall Buffer: " + fallBufferTimer + " Jumping: " + isJumping);
+        //Debug.Log("Fall Buffer: " + fallBufferTimer + " Jumping: " + isJumping);
+
+
+
+
+
+
+
+
+
+        collision.collisionBoxSize = idleSize;
+        collision.collisionBoxOrigin = idleOrigin;
+        collision.crouchDetectionSize = idleSize;
+        collision.crouchDetectionOrigin = idleOrigin;
+
+        if (((move.y < 0) && isGrounded) || collision.detectionCrouch)
+        {
+            isCrouching = true;
+        }
+        else if ((move.y >= 0) && !collision.detectionCrouch)
+        {
+            isCrouching = false;
+        }
+
+        Vector2 collisionBoxSize;
+        Vector2 collisionBoxOrigin;
+        if (isCrouching)
+        {
+            collisionBoxSize = crouchSize;
+            collisionBoxOrigin = crouchOrigin;
+            idleMesh.enabled = false;
+            crouchMesh.enabled = true;
+        }
+        else
+        {
+            collisionBoxSize = idleSize;
+            collisionBoxOrigin = idleOrigin;
+            idleMesh.enabled = true;
+            crouchMesh.enabled = false;
+        }
+
+        collision.collisionBoxSize = collisionBoxSize;
+        collision.collisionBoxOrigin = collisionBoxOrigin;
+
+
+
+
+
+
+
+
+
+
+
+        if (move.x != 0)
+        {
+            dashMove = move.x;
+        }
+
+
+
+        if (dash && (dashTimer <= 0))
+        {
+            dashTimer = dashCooldown;
+        }
+
+        if (dashTimer > 0)
+        {
+            dashTimer -= Time.fixedDeltaTime;
+        }
+
+        if (dash && (!isDashing && (dashTimer <= 0f)))
+        {
+            isDashing = true;
+            velocity += move.normalized * dashForce;
+        }
+
+
+
+
+
+
+
+
+
+
 
         collision.externalVelocity = collision.LocalToGlobal(velocity);
         #region Reset Inputs
