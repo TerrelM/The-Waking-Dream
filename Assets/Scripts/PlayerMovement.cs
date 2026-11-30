@@ -55,6 +55,7 @@ public class PlayerMovement : MonoBehaviour
     
     
     private float walkSpeed;
+    private float walkCrouchSpeed;
     private float walkAcceleration;
     private float walkDeceleration;
     private float walkTurnAcceleration;
@@ -68,8 +69,10 @@ public class PlayerMovement : MonoBehaviour
     private float coyoteTime;
     private float coyoteTimeTimer;
     private bool isJumping;
+    private bool isBoostedJumping;
     public float jumpForceStrong;
     public float jumpForceWeak;
+    public float jumpForceBoosted;
     private float jumpReduction;
 
     private float fallSpeed;
@@ -78,6 +81,9 @@ public class PlayerMovement : MonoBehaviour
     private float gravity;
 
     private bool isCrouching;
+    private bool isCrouchBuiltUp;
+    private float crouchBuildUpTime;
+    private float crouchBuildUpTimeTimer;
 
     private bool isDashing;
     private bool canDash;
@@ -116,6 +122,7 @@ public class PlayerMovement : MonoBehaviour
 
 
         walkSpeed = 10f;
+        walkCrouchSpeed = 5f;
         walkAcceleration = 30f;
         walkDeceleration = 30f;
         walkTurnAcceleration = 60f;
@@ -126,8 +133,10 @@ public class PlayerMovement : MonoBehaviour
         fallBuffer = 0.1f;
         coyoteTime = 0.1f;
         isJumping = false;
+        isBoostedJumping = false;
         jumpForceStrong = 21.79f;
         jumpForceWeak = 19.67f;
+        jumpForceBoosted = 25.08f;
         jumpReduction = 0.5f;
 
         fallSpeed = 24f;
@@ -136,6 +145,8 @@ public class PlayerMovement : MonoBehaviour
         gravity = fallStrong;
 
         isCrouching = false;
+        isCrouchBuiltUp = false;
+        crouchBuildUpTime = 2f;
 
         isDashing = false;
         canDash = false;
@@ -222,8 +233,27 @@ public class PlayerMovement : MonoBehaviour
         //--------------------------------------------------------------------------------------------------------------- >>> WALKING, RUNNING, AND TURNING <<<
         //=====================================================================================================================================================
 
+        float targetWalkSpeed;
         float targetAcceration = 0;
-        float targetSpeed = 0;
+        float targetWalkVelocity = 0;
+
+        //------------------------
+        //>> Crouch Interaction <<
+        //------------------------
+        //If crouching:
+        //else do:
+        if (isCrouching && isGrounded)
+        {
+            targetWalkSpeed = walkCrouchSpeed;
+        }
+        else
+        {
+            targetWalkSpeed = walkSpeed;
+        }
+
+        //--------------------
+        //>> Walk/Run Logic <<
+        //--------------------
 
         //If not moving:
         //else do:
@@ -233,17 +263,17 @@ public class PlayerMovement : MonoBehaviour
             {
                 if (isGrounded)
                 {
-                    targetSpeed = 0;
+                    targetWalkVelocity = 0;
                     targetAcceration = walkDeceleration;
                 }
             }
             else
             {
-                targetSpeed = walkSpeed * Mathf.Sign(move.x);
+                targetWalkVelocity = targetWalkSpeed * Mathf.Sign(move.x);
 
                 //If velocity exceeds walking speed:
                 //else do:
-                if (Mathf.Abs(velocity.x) > walkSpeed)
+                if (Mathf.Abs(velocity.x) > targetWalkSpeed)
                 {
                     targetAcceration = walkDeceleration;
                 }
@@ -273,7 +303,7 @@ public class PlayerMovement : MonoBehaviour
         }
         
 
-        velocity.x = Mathf.MoveTowards(velocity.x, targetSpeed, targetAcceration * Time.fixedDeltaTime);
+        velocity.x = Mathf.MoveTowards(velocity.x, targetWalkVelocity, targetAcceration * Time.fixedDeltaTime);
 
 
 
@@ -285,7 +315,7 @@ public class PlayerMovement : MonoBehaviour
         collision.crouchDetectionSize = idleSize;
         collision.crouchDetectionOrigin = idleOrigin;
 
-        if (((move.y < 0) && isGrounded) || collision.detectionCrouch)
+        if ((isGrounded && (move.y < 0)) || collision.detectionCrouch)
         {
             isCrouching = true;
         }
@@ -300,6 +330,7 @@ public class PlayerMovement : MonoBehaviour
         {
             collisionBoxSize = crouchSize;
             collisionBoxOrigin = crouchOrigin;
+            
             idleMesh.enabled = false;
             crouchMesh.enabled = true;
         }
@@ -307,9 +338,12 @@ public class PlayerMovement : MonoBehaviour
         {
             collisionBoxSize = idleSize;
             collisionBoxOrigin = idleOrigin;
+            
             idleMesh.enabled = true;
             crouchMesh.enabled = false;
         }
+
+        
 
         collision.collisionBoxSize = collisionBoxSize;
         collision.collisionBoxOrigin = collisionBoxOrigin;
@@ -317,6 +351,29 @@ public class PlayerMovement : MonoBehaviour
 
 
 
+
+        //Crouch Build Up Conditions
+        if (isCrouching && isGrounded && (move.x == 0))
+        {
+            crouchBuildUpTimeTimer += Time.fixedDeltaTime;
+        }
+        else
+        {
+            crouchBuildUpTimeTimer = 0;
+        }
+
+        //Enable / Disable Crouch Build Up
+        if (crouchBuildUpTimeTimer >= crouchBuildUpTime)
+        {
+            crouchBuildUpTimeTimer = crouchBuildUpTime;
+            isCrouchBuiltUp = true;
+        }
+        else
+        {
+            isCrouchBuiltUp = false;
+        }
+
+        
 
 
 
@@ -379,6 +436,8 @@ public class PlayerMovement : MonoBehaviour
             jumpForce = jumpForceWeak;
         }
 
+        
+
         if (coyoteTimeTimer > 0)
         {
             if (jumpBufferTimer > 0)
@@ -386,22 +445,34 @@ public class PlayerMovement : MonoBehaviour
                 jumpBufferTimer = 0;
                 coyoteTimeTimer = 0;
                 isJumping = true;
-                gravity = fallWeak;
-                velocity.y = jumpForce;
                 collision.groundSnap = false;
+
+                if (isCrouchBuiltUp)
+                {
+                    isBoostedJumping = true;
+                    gravity = fallStrong;
+                    velocity.y = jumpForceBoosted;
+                }
+                else
+                {
+                    gravity = fallWeak;
+                    velocity.y = jumpForce;
+                }
             }
             else
             {
                 isJumping = false;
+                isBoostedJumping = false;
                 gravity = fallStrong;
                 collision.groundSnap = true;
             }
         }
 
-        if ((fallBufferTimer > 0) && isJumping)
+        if ((fallBufferTimer > 0) && isJumping && !isBoostedJumping)
         {
             fallBufferTimer = 0;
             isJumping = false;
+            isBoostedJumping = false;
             gravity = fallStrong;
             if (velocity.y > 0)
             {
@@ -409,6 +480,10 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
+        if (velocity.y < 0)
+        {
+            gravity = fallStrong;
+        }
 
 
 
@@ -427,7 +502,7 @@ public class PlayerMovement : MonoBehaviour
         //Debug.Log("Jump Buffer: " + jumpBufferTimer + " Coyote Timer: " + coyoteTimeTimer);
         //Debug.Log("Fall Buffer: " + fallBufferTimer + " Jumping: " + isJumping);
 
-
+        //Debug.Log("Gravity: " + gravity);
 
 
 
@@ -519,5 +594,19 @@ public class PlayerMovement : MonoBehaviour
         cancelPressed = false;
         cancelReleased = false;
         #endregion
+
+
+
+
+        if (isCrouchBuiltUp)
+        {
+            idleMesh.material.color = Color.blue;
+            crouchMesh.material.color = Color.blue;
+        }
+        else
+        {
+            idleMesh.material.color = Color.red;
+            crouchMesh.material.color = Color.red;
+        }
     }
 }
