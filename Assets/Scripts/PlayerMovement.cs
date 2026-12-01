@@ -152,7 +152,7 @@ public class PlayerMovement : MonoBehaviour
         canDash = false;
         dashForce = 20f;
         dashTime = 0.1f;
-        dashCooldown = 0.2f;
+        dashCooldown = 0.5f;
         facingX = 1f;
     }
     private void OnDisable()
