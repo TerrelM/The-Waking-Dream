@@ -464,7 +464,15 @@ public class PlayerMovement : MonoBehaviour
                 isJumping = false;
                 isBoostedJumping = false;
                 gravity = fallStrong;
-                collision.groundSnap = true;
+                if (isGrounded)
+                {
+                    collision.groundSnap = true;
+                }
+                else
+                {
+                    collision.groundSnap = false;
+                }
+                    
             }
         }
 
@@ -562,7 +570,7 @@ public class PlayerMovement : MonoBehaviour
         //=====================================================================================================================================================
         //------------------------------------------------------------------------------------------------------------------------------------- >>> GRAVITY <<<
         //=====================================================================================================================================================
-        if (isGrounded)
+        if (!isGrounded)
         {
             
         }

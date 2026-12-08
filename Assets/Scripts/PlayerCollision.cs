@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Unity.Mathematics;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Splines;
 
@@ -430,12 +431,29 @@ public class PlayerCollision : MonoBehaviour
 
         //========================================================================================================================= >> Displacement <<
         System.Array.Clear(resultsCollided, 0, resultsCollided.Length);
+        collisionPosition = position;
+        
+       // Vector2 displacementBounds = Vector2.one * collisionBoxSize.magnitude * 2f;
+        //IsCollided(displacementBounds, collisionPosition);
+
+        //for (int i = 0; i < resultsCollided.Length; i++)
+        {
+            //if (resultsCollided[i] != null)
+            {
+                //DisplacementScript script = resultsCollided[i].GetComponent<DisplacementScript>();
+                //if (script == null)
+                {
+                    //resultsCollided[i].AddComponent<DisplacementScript>();
+                }
+            }
+        }
+
+        System.Array.Clear(resultsCollided, 0, resultsCollided.Length);
+        Vector2 displacementSize = collisionBoxSize + (displacementOffset * Vector2.one);
+
         targetPositionDisplacement = Vector2.zero;
         targetRotationDisplacement = 0;
         targetPosition = Vector2.zero;
-
-        collisionPosition = position;
-        Vector2 displacementSize = collisionBoxSize + (displacementOffset * Vector2.one);
 
         #region Displacement
         //Find all valid ground and semi-solid collisions then search for any with a displacement script.
